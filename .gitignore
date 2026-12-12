@@ -1,0 +1,21 @@
+# Зависимости и кэш
+node_modules/
+.npm/
+
+# Артефакты тестов и отчёты (Defense-in-Depth: не пушим логи и дампы в репозиторий)
+artifacts/
+allure-results/
+allure-report/
+playwright-report/
+test-results/
+
+# Локальные секреты и окружение
+.env
+.env.*
+!.env.example
+
+# Приватная операционная документация
+docs/RUNBOOK.md
+
+# Системные файлы macOS
+.DS_Store
