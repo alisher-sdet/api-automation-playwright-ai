@@ -1,3 +1,5 @@
+[![Fintech API Automation CI](https://github.com/alisher-sdet/api-automation-playwright-ai/actions/workflows/api-tests.yml/badge.svg)](https://github.com/alisher-sdet/api-automation-playwright-ai/actions/workflows/api-tests.yml)
+
 # Fintech API Automation Framework (Playwright + TypeScript + Zero-Cloud AI Triage)
 
 Enterprise-ready API test automation framework simulating Uzbekistan interbank P2P transfers (**Uzcard / Humo**) with **PCI-DSS/PII DLP sanitization**, strict **Zod 4 contract validation**, and offline root-cause analysis powered by a local LLM (`ai-test-failure-analyzer`).
