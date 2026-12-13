@@ -1,0 +1,113 @@
+name: Fintech API Automation CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "Test suite to run"
+        required: true
+        default: "smoke-regression"
+        type: choice
+        options:
+          - smoke-regression
+          - ai-demo
+
+jobs:
+  api-tests:
+    name: Typecheck, API Tests, Local AI Triage & Telegram
+    runs-on: [self-hosted, macOS]
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js & Install dependencies
+        shell: bash -l {0}
+        run: |
+          source ~/.nvm/nvm.sh
+          nvm use 24.23.0
+          npm ci
+
+      - name: Run TypeScript strict check
+        shell: bash -l {0}
+        run: |
+          source ~/.nvm/nvm.sh
+          nvm use 24.23.0
+          npm run typecheck
+
+      - name: Clean previous artifacts
+        run: npm run clean:artifacts
+
+      - name: Run API Tests
+        shell: bash -l {0}
+        run: |
+          source ~/.nvm/nvm.sh
+          nvm use 24.23.0
+          if [ "${{ github.event.inputs.suite }}" = "ai-demo" ]; then
+            npm run test:ai-demo
+          else
+            npx playwright test tests/smoke tests/regression
+          fi
+
+      - name: Run Local Ollama AI Failure Triage
+        if: failure()
+        shell: bash -l {0}
+        run: |
+          mkdir -p artifacts
+          LLM_MODEL="qwen2.5-coder:latest" \
+          ~/Documents/05_Portfolio/ai-test-failure-analyzer/.venv/bin/python \
+          ~/Documents/05_Portfolio/ai-test-failure-analyzer/cli.py \
+          --dir artifacts/failures/ | tee artifacts/ai-triage-report.txt
+
+      - name: Generate Allure HTML Report
+        if: always()
+        shell: bash -l {0}
+        run: |
+          source ~/.nvm/nvm.sh
+          nvm use 24.23.0
+          npx allure-commandline generate allure-results --clean -o artifacts/allure-report || true
+
+      - name: Upload API Artifacts & AI Report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: fintech-api-artifacts
+          path: artifacts/
+          retention-days: 7
+
+      - name: Send API Summary & AI Triage to Telegram
+        if: always()
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ -z "$TG_TOKEN" ] || [ -z "$TG_CHAT_ID" ]; then
+            echo "[INFO] Telegram secrets not configured, skipping notification."
+            exit 0
+          fi
+
+          STATUS_ICON="✅ PASSED"
+          if [ "$JOB_STATUS" != "success" ]; then
+            STATUS_ICON="❌ FAILED"
+          fi
+
+          AI_BLOCK=""
+          if [ -f "artifacts/ai-triage-report.txt" ]; then
+            AI_TEXT=$(head -c 2500 artifacts/ai-triage-report.txt | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
+            AI_BLOCK=$'\n\n🤖 <b>Ollama Zero-Egress Triage:</b>\n<pre>'"$AI_TEXT"$'</pre>'
+          fi
+
+          MESSAGE="<b>Fintech API Automation CI</b>"$'\n'"Status: <b>${STATUS_ICON}</b>"$'\n'"Suite: <code>${{ github.event.inputs.suite || 'smoke-regression' }}</code>${AI_BLOCK}"$'\n\n'"🔗 <a href=\"${RUN_URL}\">Open Workflow Run</a>"
+
+          curl -s -X POST "https://telegram.org{TG_TOKEN}/sendMessage" \
+            -d "chat_id=${TG_CHAT_ID}" \
+            -d "parse_mode=HTML" \
+            -d "disable_web_page_preview=true" \
+            --data-urlencode "text=${MESSAGE}" > /dev/null
