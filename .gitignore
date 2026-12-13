@@ -15,7 +15,7 @@ test-results/
 !.env.example
 
 # Приватная операционная документация
-docs/RUNBOOK.md
+docs/
 
 # Системные файлы macOS
 .DS_Store
