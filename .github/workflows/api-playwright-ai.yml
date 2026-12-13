@@ -63,6 +63,12 @@ jobs:
           ~/Documents/05_Portfolio/ai-test-failure-analyzer/.venv/bin/python \
           ~/Documents/05_Portfolio/ai-test-failure-analyzer/cli.py \
           --dir artifacts/failures/ | tee artifacts/ai-triage-report.txt
+          {
+            echo "## 🤖 Ollama Zero-Egress AI Triage"
+            echo '```text'
+            cat artifacts/ai-triage-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Generate Allure HTML Report
         if: always()
