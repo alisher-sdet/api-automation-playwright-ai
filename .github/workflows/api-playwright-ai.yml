@@ -106,7 +106,7 @@ jobs:
 
           MESSAGE="<b>Fintech API Automation CI</b>"$'\n'"Status: <b>${STATUS_ICON}</b>"$'\n'"Suite: <code>${{ github.event.inputs.suite || 'smoke-regression' }}</code>${AI_BLOCK}"$'\n\n'"🔗 <a href=\"${RUN_URL}\">Open Workflow Run</a>"
 
-          curl -s -X POST "https://telegram.org{TG_TOKEN}/sendMessage" \
+          curl -s -X POST "https://api.telegram.org/bot$TG_TOKEN/sendMessage" \
             -d "chat_id=${TG_CHAT_ID}" \
             -d "parse_mode=HTML" \
             -d "disable_web_page_preview=true" \
